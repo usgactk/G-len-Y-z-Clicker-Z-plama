@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Clicker: ASLA SIFIRLANMAZ</title>
+    <style>
+        body { margin: 0; display: flex; height: 100vh; background-color: #050505; font-family: 'Segoe UI', sans-serif; color: white; overflow: hidden; }
+        #game-view { flex: 70; position: relative; background: linear-gradient(180deg, #001f3f 0%, #000428 100%); display: flex; flex-direction: column; align-items: center; border-right: 4px solid #fff; }
+        #stats-box { margin-top: 20px; background: rgba(0, 0, 0, 0.9); padding: 15px 40px; border-radius: 20px; color: #fff; text-align: center; border: 4px solid #f1c40f; z-index: 10; }
+        #m-display { font-size: 32px; font-weight: 900; color: #2ecc71; margin: 0; }
+        #player-container { position: absolute; bottom: 130px; z-index: 5; }
+        #player { font-size: 120px; text-shadow: 0 0 30px rgba(255,255,255,0.4); user-select: none; }
+        .ground { position: absolute; bottom: 0; width: 100%; height: 130px; background: #1a1a1a; border-top: 8px solid #000; }
+        #jump-btn { position: absolute; bottom: 30px; width: 250px; height: 70px; font-size: 24px; background: #f1c40f; color: #000; border: none; border-radius: 35px; cursor: pointer; font-weight: 900; box-shadow: 0 6px #c49b00; z-index: 10; }
+        #side-shop { flex: 30; background: #111; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .shop-title { text-align: center; color: #f1c40f; font-size: 22px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .offer-card { background: #1a1a1a; padding: 12px; border-radius: 15px; border: 1px solid #333; display: flex; flex-direction: column; align-items: center;}
+        .buy-btn { width: 100%; padding: 10px; background: #27ae60; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 5px;}
+        .buy-btn:disabled { background: #444; color: #888; cursor: default; }
+        .ultra-speed-btn { background: linear-gradient(45deg, #00dbde, #fc00ff) !important; color: white !important; }
+    </style>
+</head>
+<body>
+
+    <audio id="scream-sound" src="https://www.myinstants.com/media/sounds/aaaaaah.mp3"></audio>
+    <audio id="fart-sound" src="https://www.myinstants.com/media/sounds/fart-with-reverb.mp3"></audio>
+
+    <div id="game-view">
+        <div id="stats-box">
+            <p id="m-display">💰 0₺</p>
+            <div style="font-size:12px">Hız: <span id="speed-val">1.0</span>x | Güç: +<span id="inc-val">10</span>₺</div>
+        </div>
+        <div id="player-container"><div id="player">😊</div></div>
+        <div class="ground"></div>
+        <button id="jump-btn" onclick="jump()">ZIPLA & BAĞIR!</button>
+    </div>
+
+    <div id="side-shop">
+        <div class="shop-title">🛒 MAĞAZA</div>
+        <div class="offer-card" style="border: 2px solid #f1c40f;"><div style="font-weight:bold;">⚡ ANA GELİŞİM</div><button id="main-up-btn" class="buy-btn" onclick="buyMain()">100 ₺</button></div>
+        <div class="offer-card"><div style="font-weight:bold;">Küçük Destek (5k)</div><button id="btn-small" class="buy-btn" onclick="buySimple(5000, 100, 0.2, 'btn-small')">5.000 ₺</button></div>
+        
+        <div class="offer-card" style="border: 2px solid #ff4757;">
+            <div style="font-weight:bold; color:#ff4757;">Auto Ultra Clicker</div>
+            <button id="btn-auto" class="buy-btn" onclick="buyAuto(500000, 100, 'btn-auto')">500.000 ₺</button>
+        </div>
+
+        <div class="offer-card" style="border: 1px solid #00dbde;"><div style="font-weight:bold; color: #00dbde;">ULTRA HIZ</div><button id="btn-ultra" class="buy-btn ultra-speed-btn" onclick="buySimple(8000000, 150000, 20.0, 'btn-ultra')">8.000.000 ₺</button></div>
+        <div class="offer-card" style="border: 2px solid #ffd700;"><div style="font-weight:bold; color:#ffd700;">MİLYONER EMOJİ (100M)</div><button id="btn-mil" class="buy-btn" style="background:gold; color:black;" onclick="buyMil(100000000, 'btn-mil')">100.000.000 ₺</button></div>
+    </div>
+
+<script>
+    const SAVE_KEY = "EmojiClicker_V3_Save";
+    let isJumping = false;
+    let autoInterval = null;
+    
+    let state = JSON.parse(localStorage.getItem(SAVE_KEY)) || {
+        money: 0,
+        income: 10,
+        speedMult: 1.0,
+        mainUpPrice: 100,
+        purchasedItems: []
+    };
+
+    function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+
+    function playFart() {
+        let fart = document.getElementById("fart-sound");
+        fart.currentTime = 0;
+        fart.play().catch(()=>{});
+    }
+
+    function jump() {
+        if (isJumping) return;
+        isJumping = true;
+        
+        let sfx = document.getElementById("scream-sound");
+        sfx.currentTime = 0; sfx.play().catch(()=>{});
+
+        state.money += state.income;
+        updateUI();
+        save();
+
+        let pos = 130; let up = true;
+        let animSpeed = Math.max(5, 15 - (state.speedMult * 0.5));
+        let anim = setInterval(() => {
+            if (up) { pos += 25; if (pos >= 380) up = false; }
+            else { pos -= 25; if (pos <= 130) { clearInterval(anim); isJumping = false; } }
+            document.getElementById('player-container').style.bottom = pos + 'px';
+        }, animSpeed);
+    }
+
+    function buyMain() { 
+        if (state.money >= state.mainUpPrice) { 
+            playFart(); state.money -= state.mainUpPrice; state.income += 35; state.speedMult += 0.3; 
+            state.mainUpPrice = Math.round(state.mainUpPrice * 2.5); updateUI(); save();
+        } 
+    }
+
+    function buySimple(p, i, s, id) { 
+        if (state.money >= p && !state.purchasedItems.includes(id)) { 
+            playFart(); state.money -= p; state.income += i; state.speedMult += s; 
+            state.purchasedItems.push(id); updateUI(); save();
+        } 
+    }
+
+    function buyAuto(p, ms, id) { 
+        if (state.money >= p && !state.purchasedItems.includes(id)) { 
+            playFart(); state.money -= p; 
+            state.purchasedItems.push(id);
+            startAuto(ms);
+            updateUI(); save();
+        } 
+    }
+
+    function buyMil(p, id) { 
+        if (state.money >= p && !state.purchasedItems.includes(id)) { 
+            playFart(); state.money -= p; state.income *= 10; 
+            state.purchasedItems.push(id); updateUI(); save();
+        } 
+    }
+
+    function startAuto(ms) {
+        if(autoInterval) clearInterval(autoInterval);
+        autoInterval = setInterval(() => { if(!isJumping) jump(); }, ms);
+    }
+
+    function updateUI() {
+        document.getElementById('m-display').innerText = "💰 " + Math.floor(state.money).toLocaleString() + "₺";
+        document.getElementById('inc-val').innerText = Math.floor(state.income).toLocaleString();
+        document.getElementById('speed-val').innerText = state.speedMult.toFixed(1);
+        document.getElementById('main-up-btn').innerText = state.mainUpPrice.toLocaleString() + " ₺";
+        document.getElementById('player').innerText = state.purchasedItems.includes('btn-mil') ? "👑" : "😊";
+        
+        state.purchasedItems.forEach(id => {
+            let btn = document.getElementById(id);
+            if(btn) { 
+                btn.innerText = (id === 'btn-auto') ? "AUTO AKTİF" : "ALINDI"; 
+                btn.disabled = true; 
+            }
+        });
+    }
+
+    if(state.purchasedItems.includes('btn-auto')) startAuto(100);
+    updateUI();
+    window.addEventListener("beforeunload", save);
+</script>
+</body>
+</html>
